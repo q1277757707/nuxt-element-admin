@@ -18,7 +18,7 @@ export default defineNuxtConfig({
   },
   nitro: {
     externals: {
-      external: ['mysql2'],
+      external: ['mysql2', '@aws-sdk/client-s3', 'redis'],
     },
     serverAssets: [
       {
@@ -34,6 +34,22 @@ export default defineNuxtConfig({
       user: 'root',
       password: 'root123',
       database: 'nuxt_app',
+    },
+    storage: {
+      driver: 'local',
+    },
+    s3: {
+      endpoint: '',
+      region: 'us-east-1',
+      bucket: '',
+      accessKey: '',
+      secretKey: '',
+    },
+    redis: {
+      mode: 'single',
+      url: '',
+      nodes: '',
+      password: '',
     },
   },
 })

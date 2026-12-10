@@ -11,12 +11,14 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1188.0",
     "@element-plus/icons-vue": "^2.3.2",
     "@element-plus/nuxt": "^1.1.5",
     "element-plus": "^2.14.7",
     "kysely": "^0.29.6",
     "mysql2": "^3.24.6",
     "nuxt": "^4.6.1",
+    "redis": "^6.4.0",
     "vue": "^3.5.43",
     "vue-router": "^5.4.0"
   },
