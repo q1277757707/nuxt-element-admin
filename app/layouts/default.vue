@@ -4,8 +4,11 @@ import type { NavMenu } from '@@/shared/types/system'
 import {
   ArrowDown,
   Avatar,
+  Bell,
   Collection,
+  Cpu,
   Document,
+  Folder,
   Grid,
   HomeFilled,
   Key,
@@ -15,6 +18,7 @@ import {
   Postcard,
   Setting,
   SwitchButton,
+  Timer,
   User,
 } from '@element-plus/icons-vue'
 
@@ -34,6 +38,21 @@ const menuIcons: Record<string, Component> = {
   '/system/config': Setting,
   '/monitor/oper-log': Document,
   '/monitor/login-log': Key,
+  '/monitor/online': User,
+  '/monitor/schedule': Timer,
+  '/monitor/job': Document,
+  '/system/file': Folder,
+  '/system/notice': Bell,
+  '/tool': Cpu,
+  '/tool/gen': Cpu,
+}
+
+const { data: inbox, refresh: refreshInbox } = await useApiFetch<{ unread: number, rows: Array<{ noticeId: number, title: string, read: boolean }> }>('/api/system/notice/inbox', { key: 'notice-inbox' })
+
+async function openNotice(noticeId: number) {
+  await apiPost(`/api/system/notice/${noticeId}/read`)
+  await refreshInbox()
+  await navigateTo('/system/notice')
 }
 
 const crumbs = computed(() => {
@@ -120,6 +139,22 @@ function onUserMenuCommand(command: string) {
             <span v-else>{{ part }}</span>
           </template>
         </div>
+        <div class="header-actions">
+        <el-dropdown trigger="click" @command="openNotice">
+          <el-badge :value="inbox?.unread || 0" :hidden="!inbox?.unread" :max="99">
+            <el-button class="header-bell" text circle>
+              <el-icon><Bell /></el-icon>
+            </el-button>
+          </el-badge>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item v-if="!(inbox?.rows || []).length" disabled>暂无公告</el-dropdown-item>
+              <el-dropdown-item v-for="item in inbox?.rows || []" :key="item.noticeId" :command="item.noticeId">
+                {{ item.read ? item.title : `未读 · ${item.title}` }}
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
         <el-dropdown
           class="header-user-dropdown"
           trigger="hover"
@@ -147,6 +182,7 @@ function onUserMenuCommand(command: string) {
             </el-dropdown-menu>
           </template>
         </el-dropdown>
+        </div>
       </el-header>
       <el-main class="admin-main">
         <slot />

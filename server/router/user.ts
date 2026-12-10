@@ -1,4 +1,4 @@
-import { listUsers, getUser, createUser, updateUser, resetPassword, removeUser } from '@@/server/services/system/user'
+import { listUsers, getUser, createUser, updateUser, resetPassword, removeUser, exportUsers, importUsers } from '@@/server/services/system/user'
 import { group } from '@@/server/kernel/router'
 
 /** 用户表单下拉等接口也允许这些权限访问 */
@@ -6,6 +6,8 @@ export const userFormPerms = ['system:user:list', 'system:user:add', 'system:use
 
 export function registerUserRoutes() {
   group('/api/system/user', (route) => {
+    route.get('/export', exportUsers, 'system:user:export')
+    route.post('/import', '导入用户', importUsers, 'system:user:import')
     route.get('/', listUsers, 'system:user:list')
     route.get('/:id', event => getUser(event, paramId(event)), 'system:user:list')
     route.post('/', '用户管理', createUser, 'system:user:add', { secret: true })

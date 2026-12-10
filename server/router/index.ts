@@ -10,6 +10,10 @@ import { registerRoleRoutes } from './role'
 import { registerDictRoutes } from './dict'
 import { registerConfigRoutes } from './config'
 import { registerMonitorRoutes } from './monitor'
+import { registerFileRoutes } from './file'
+import { registerNoticeRoutes } from './notice'
+import { registerToolRoutes } from './tool'
+import { registerGeneratedRoutes } from './gen'
 
 let registered = false
 
@@ -27,6 +31,10 @@ export function registerAllApiRoutes() {
   registerDictRoutes()
   registerConfigRoutes()
   registerMonitorRoutes()
+  registerFileRoutes()
+  registerNoticeRoutes()
+  registerToolRoutes()
+  registerGeneratedRoutes()
   return apiRouter
 }
 

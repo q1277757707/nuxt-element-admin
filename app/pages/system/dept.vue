@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Dept } from '@@/shared/types/system'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { rowsToTree, treeOptions, type TreeItem } from '@@/shared/utils/tree'
 
 useHead({ title: '部门管理' })
@@ -18,6 +18,8 @@ const editorOpen = ref(false)
 const saving = ref(false)
 const actionError = ref('')
 const form = reactive({ deptId: 0, parentId: 0, deptName: '', orderNum: 0, leader: '', phone: '', status: 0 })
+const editorRef = ref<FormInstance>()
+const rules: FormRules = { deptName: [requiredRule('部门名称')] }
 
 const parentOptions = computed(() => {
   const blocked = new Set<number>()
@@ -37,13 +39,16 @@ function openCreate(parentId = 0) {
   Object.assign(form, { deptId: 0, parentId, deptName: '', orderNum: 0, leader: '', phone: '', status: 0 })
   actionError.value = ''
   editorOpen.value = true
+  resetForm(editorRef)
 }
 function openEdit(row: (Dept & { id: number }) | Record<string, any>) {
   Object.assign(form, { deptId: row.deptId, parentId: row.parentId, deptName: row.deptName, orderNum: row.orderNum, leader: row.leader, phone: row.phone, status: row.status })
   actionError.value = ''
   editorOpen.value = true
+  resetForm(editorRef)
 }
 async function save() {
+  if (!await validateForm(editorRef.value)) return
   saving.value = true
   actionError.value = ''
   try {
@@ -104,14 +109,14 @@ async function remove(id: number) {
     </el-card>
 
     <el-dialog class="admin-dialog" v-model="editorOpen" :title="form.deptId ? '编辑部门' : '新增部门'" width="560px">
-      <el-form label-width="90px">
+      <el-form ref="editorRef" :model="form" :rules="rules" label-width="90px">
         <el-form-item label="上级部门">
           <el-select v-model="form.parentId" style="width: 100%;">
             <el-option v-if="currentUser?.admin" label="顶级机构" :value="0" />
             <el-option v-for="item in parentOptions" :key="item.id" :label="item.label" :value="item.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="部门名称"><el-input v-model="form.deptName" /></el-form-item>
+        <el-form-item label="部门名称" prop="deptName"><el-input v-model="form.deptName" /></el-form-item>
         <el-form-item label="排序"><el-input-number v-model="form.orderNum" :min="0" /></el-form-item>
         <el-form-item label="负责人"><el-input v-model="form.leader" /></el-form-item>
         <el-form-item label="电话"><el-input v-model="form.phone" /></el-form-item>

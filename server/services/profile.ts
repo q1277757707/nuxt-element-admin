@@ -42,16 +42,14 @@ export async function updateProfile(event: H3Event) {
   if (!auth) apiFail(401, '未登录或登录已过期')
 
   const body = await readJson(event)
-  const nickname = asText(body.nickname)
-  const email = asText(body.email)
-  const phone = asText(body.phone)
-  const sex = asInt(body.sex)
-  const remark = asText(body.remark)
-
-  if (!nickname) apiFail(400, '请输入昵称')
-  if (nickname.length > 30) apiFail(400, '昵称过长')
-  if (![0, 1, 2].includes(sex)) apiFail(400, '性别不正确')
-  if (email.length > 100 || phone.length > 20 || remark.length > 500) apiFail(400, '邮箱、手机或备注过长')
+  const form = check(body, {
+    nickname: { label: '昵称', required: true, max: 30 },
+    email: { label: '邮箱', max: 100 },
+    phone: { label: '手机', max: 20 },
+    sex: { label: '性别', type: 'int', oneOf: [0, 1, 2] },
+    remark: { label: '备注', max: 500 },
+  })
+  const { nickname, email, phone, sex, remark } = form
 
   await useKysely()
     .updateTable('sys_user')

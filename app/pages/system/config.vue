@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PageResult, SysConfig } from '@@/shared/types/system'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
 useHead({ title: '参数管理' })
 const { can } = useCan()
@@ -18,6 +18,12 @@ const editorOpen = ref(false)
 const saving = ref(false)
 const actionError = ref('')
 const form = reactive({ configId: 0, configName: '', configKey: '', configValue: '', remark: '' })
+const editorRef = ref<FormInstance>()
+const rules: FormRules = {
+  configName: [requiredRule('参数名称')],
+  configKey: [requiredRule('参数键名')],
+  configValue: [requiredRule('参数键值')],
+}
 
 function search() {
   Object.assign(filters, draft, { page: 1 })
@@ -26,13 +32,16 @@ function openCreate() {
   Object.assign(form, { configId: 0, configName: '', configKey: '', configValue: '', remark: '' })
   actionError.value = ''
   editorOpen.value = true
+  resetForm(editorRef)
 }
 function openEdit(row: SysConfig | Record<string, any>) {
   Object.assign(form, row)
   actionError.value = ''
   editorOpen.value = true
+  resetForm(editorRef)
 }
 async function save() {
+  if (!await validateForm(editorRef.value)) return
   saving.value = true
   actionError.value = ''
   try {
@@ -90,10 +99,10 @@ async function remove(row: SysConfig | Record<string, any>) {
       </div>
     </el-card>
     <el-dialog class="admin-dialog" v-model="editorOpen" :title="form.configId ? '编辑参数' : '新增参数'" width="520px">
-      <el-form label-width="80px">
-        <el-form-item label="名称"><el-input v-model="form.configName" /></el-form-item>
-        <el-form-item label="键名"><el-input v-model="form.configKey" /></el-form-item>
-        <el-form-item label="键值"><el-input v-model="form.configValue" /></el-form-item>
+      <el-form ref="editorRef" :model="form" :rules="rules" label-width="80px">
+        <el-form-item label="名称" prop="configName"><el-input v-model="form.configName" /></el-form-item>
+        <el-form-item label="键名" prop="configKey"><el-input v-model="form.configKey" /></el-form-item>
+        <el-form-item label="键值" prop="configValue"><el-input v-model="form.configValue" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="form.remark" type="textarea" :rows="2" /></el-form-item>
         <el-alert v-if="actionError" :title="actionError" type="error" show-icon :closable="false" />
       </el-form>

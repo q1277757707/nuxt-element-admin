@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Dept } from '@@/shared/types/system'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { Grid, OfficeBuilding, Search } from '@element-plus/icons-vue'
 import { rowsToTree, treeOptions, type TreeItem } from '@@/shared/utils/tree'
 
@@ -74,7 +74,17 @@ const passwordOpen = ref(false)
 const saving = ref(false)
 const actionError = ref('')
 const form = reactive(blank())
+const editorRef = ref<FormInstance>()
+const rules = computed<FormRules>(() => ({
+  username: [requiredRule('用户名')],
+  nickname: [requiredRule('昵称')],
+  password: form.userId ? [] : [requiredRule('密码')],
+  deptId: [chooseRule('部门')],
+}))
 const passwordForm = reactive({ userId: 0, username: '', password: '' })
+const importOpen = ref(false)
+const importCsv = ref('username,nickname,phone,email,deptId')
+const importing = ref(false)
 
 function blank() {
   return { userId: 0, username: '', nickname: '', password: '', deptId: undefined as number | undefined, email: '', phone: '', sex: 0, status: 0, remark: '', roleIds: [] as number[], postIds: [] as number[] }
@@ -93,12 +103,14 @@ function openCreate() {
   Object.assign(form, blank())
   actionError.value = ''
   editorOpen.value = true
+  resetForm(editorRef)
 }
 async function openEdit(row: UserRow | Record<string, any>) {
   actionError.value = ''
   const detail = await apiGet<UserRow>(`/api/system/user/${row.userId}`)
   Object.assign(form, blank(), detail, { password: '', deptId: detail.deptId || undefined })
   editorOpen.value = true
+  resetForm(editorRef)
 }
 function openReset(row: UserRow | Record<string, any>) {
   passwordForm.userId = row.userId
@@ -108,6 +120,7 @@ function openReset(row: UserRow | Record<string, any>) {
   passwordOpen.value = true
 }
 async function save() {
+  if (!await validateForm(editorRef.value)) return
   saving.value = true
   actionError.value = ''
   try {
@@ -138,6 +151,42 @@ async function resetPassword() {
     saving.value = false
   }
 }
+async function exportUsers() {
+  try {
+    const result = await apiGet<{ filename: string, csv: string }>('/api/system/user/export', {
+      username: filters.username || undefined,
+      phone: filters.phone || undefined,
+      status: filters.status || undefined,
+      deptId: filters.deptId || undefined,
+    })
+    const blob = new Blob([result.csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = result.filename
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+  catch (reason) {
+    notifyError(reason)
+  }
+}
+async function importUsers() {
+  importing.value = true
+  try {
+    const result = await apiPost<{ created: number, errors: string[] }>('/api/system/user/import', { csv: importCsv.value })
+    ElMessage.success(`已导入 ${result.created} 条`)
+    if (result.errors.length) notifyError(result.errors.slice(0, 3).join('；'))
+    importOpen.value = false
+    await refresh()
+  }
+  catch (reason) {
+    notifyError(reason)
+  }
+  finally {
+    importing.value = false
+  }
+}
 async function remove(row: UserRow | Record<string, any>) {
   if (!await confirmAction(`删除用户 ${row.username}？`)) return
   try {
@@ -154,6 +203,8 @@ async function remove(row: UserRow | Record<string, any>) {
 <template>
   <div>
     <AdminPageHeader title="用户管理" subtitle="按部门筛选账号，维护角色、岗位与登录信息。">
+      <el-button v-if="can('system:user:export')" @click="exportUsers">导出</el-button>
+      <el-button v-if="can('system:user:import')" @click="importOpen = true">导入</el-button>
       <el-button v-if="can('system:user:add')" type="primary" @click="openCreate">新增用户</el-button>
     </AdminPageHeader>
     <div class="user-layout">
@@ -242,13 +293,13 @@ async function remove(row: UserRow | Record<string, any>) {
     </div>
 
     <el-dialog class="admin-dialog" v-model="editorOpen" :title="form.userId ? '编辑用户' : '新增用户'" width="720px">
-      <el-form label-width="80px">
+      <el-form ref="editorRef" :model="form" :rules="rules" label-width="80px">
         <el-row :gutter="16">
-          <el-col :span="12"><el-form-item label="用户名"><el-input v-model="form.username" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="昵称"><el-input v-model="form.nickname" /></el-form-item></el-col>
-          <el-col v-if="!form.userId" :span="12"><el-form-item label="密码"><el-input v-model="form.password" type="password" show-password /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="用户名" prop="username"><el-input v-model="form.username" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="昵称" prop="nickname"><el-input v-model="form.nickname" /></el-form-item></el-col>
+          <el-col v-if="!form.userId" :span="12"><el-form-item label="密码" prop="password"><el-input v-model="form.password" type="password" show-password /></el-form-item></el-col>
           <el-col :span="12">
-            <el-form-item label="部门">
+            <el-form-item label="部门" prop="deptId">
               <el-select v-model="form.deptId" placeholder="请选择" style="width: 100%;">
                 <el-option v-for="item in deptOptions" :key="item.id" :label="item.label" :value="item.id" />
               </el-select>
@@ -294,6 +345,15 @@ async function remove(row: UserRow | Record<string, any>) {
       <template #footer>
         <el-button @click="editorOpen = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog class="admin-dialog" v-model="importOpen" title="导入用户" width="560px">
+      <p>每行一条：username,nickname,phone,email,deptId。密码使用 admin123。</p>
+      <el-input v-model="importCsv" type="textarea" :rows="8" />
+      <template #footer>
+        <el-button @click="importOpen = false">取消</el-button>
+        <el-button type="primary" :loading="importing" @click="importUsers">导入</el-button>
       </template>
     </el-dialog>
 
