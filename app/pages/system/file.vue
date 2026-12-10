@@ -12,7 +12,7 @@ interface FileRow {
 useHead({ title: '文件管理' })
 const { can } = useCan()
 const page = ref(1)
-const { data, pending, error, refresh } = await useApiFetch<{ rows: FileRow[], total: number }>('/api/system/file', {
+const { data, pending, error, refresh } = await useApiFetch<{ rows: FileRow[], total: number, storage: string }>('/api/system/file', {
   query: computed(() => ({ page: page.value, pageSize: 10 })),
 })
 
@@ -50,7 +50,7 @@ async function remove(row: FileRow | Record<string, any>) {
 
 <template>
   <div>
-    <AdminPageHeader title="文件管理" subtitle="文件保存在服务器 storage/uploads，单文件不超过 5MB。">
+    <AdminPageHeader :title="'文件管理'" :subtitle="data?.storage === 's3' ? '新文件写入 S3/MinIO，单文件不超过 5MB。' : '文件保存在服务器 storage/uploads，单文件不超过 5MB。'">
       <el-upload :show-file-list="false" :http-request="upload">
         <el-button type="primary">上传文件</el-button>
       </el-upload>

@@ -1,12 +1,12 @@
 # 部署说明
 
-本目录用于 **Docker Compose** 一键启动：MySQL 8 + Nuxt 服务端渲染应用。
+本目录用于 **Docker Compose** 一键启动：MySQL 8 + MinIO + Redis + Nuxt 服务端渲染应用。
 
 ## 目录结构
 
 | 文件 | 说明 |
 |------|------|
-| `docker-compose.yml` | MySQL + 应用编排 |
+| `docker-compose.yml` | MySQL + MinIO + Redis + 应用编排 |
 | `Dockerfile` | 应用镜像（构建上下文为项目根目录） |
 | `.env.example` | 环境变量模板 |
 
@@ -28,6 +28,18 @@
    ```
 
 3. 访问：`http://localhost:3000`（端口由 `APP_PUBLISH_PORT` 控制）
+
+MinIO 控制台是 `http://localhost:9001`，接口是 `http://localhost:9000`。默认账号 `minioadmin` / `minioadmin123`。官方镜像已从 Docker Hub 下架，这里用兼容镜像 `pgsty/silo`，接口和 `MINIO_*` 环境变量不变。只启动 MinIO：
+
+```bash
+docker compose up -d minio
+```
+
+Redis 没有密码，本机地址是 `redis://127.0.0.1:6379`。只启动 Redis：
+
+```bash
+docker compose up -d redis
+```
 
 首次启动时 MySQL 会执行 `../server/sql/schema.sql` 初始化表结构与基础数据。
 

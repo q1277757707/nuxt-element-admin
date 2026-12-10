@@ -136,6 +136,7 @@ export interface Database {
     file_id: Generated<number>
     file_name: string
     stored_name: string
+    storage: string
     mime: string
     size: number
     user_id: number
