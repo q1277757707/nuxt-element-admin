@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
 interface Profile {
   userId: number
@@ -35,6 +35,23 @@ const savingProfile = ref(false)
 const savingPassword = ref(false)
 const profileError = ref('')
 const passwordError = ref('')
+const profileRef = ref<FormInstance>()
+const passwordRef = ref<FormInstance>()
+const profileRules: FormRules = { nickname: [requiredRule('昵称')] }
+const passwordRules: FormRules = {
+  oldPassword: [requiredRule('原密码')],
+  newPassword: [requiredRule('新密码')],
+  confirmPassword: [
+    requiredRule('确认密码'),
+    {
+      validator: (_rule, value, callback) => {
+        if (value !== passwordForm.newPassword) callback(new Error('两次输入的新密码不一致'))
+        else callback()
+      },
+      trigger: 'blur',
+    },
+  ],
+}
 
 watch(data, (value) => {
   if (!value) return
@@ -48,6 +65,7 @@ watch(data, (value) => {
 }, { immediate: true })
 
 async function saveProfile() {
+  if (!await validateForm(profileRef.value)) return
   savingProfile.value = true
   profileError.value = ''
   try {
@@ -65,10 +83,7 @@ async function saveProfile() {
 }
 
 async function savePassword() {
-  if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-    passwordError.value = '两次输入的新密码不一致'
-    return
-  }
+  if (!await validateForm(passwordRef.value)) return
   savingPassword.value = true
   passwordError.value = ''
   try {
@@ -100,10 +115,10 @@ async function savePassword() {
           <el-descriptions-item label="部门">{{ data?.deptName || '—' }}</el-descriptions-item>
           <el-descriptions-item label="创建时间">{{ data?.createTime || '—' }}</el-descriptions-item>
         </el-descriptions>
-        <el-form label-width="88px" @submit.prevent="saveProfile">
+        <el-form ref="profileRef" :model="profileForm" :rules="profileRules" label-width="88px" @submit.prevent="saveProfile">
           <el-row :gutter="16">
             <el-col :span="12">
-              <el-form-item label="昵称" required>
+              <el-form-item label="昵称" prop="nickname">
                 <el-input v-model="profileForm.nickname" maxlength="30" />
               </el-form-item>
             </el-col>
@@ -139,14 +154,14 @@ async function savePassword() {
 
       <el-card shadow="never">
         <template #header>修改密码</template>
-        <el-form label-width="88px" style="max-width: 420px;" @submit.prevent="savePassword">
-          <el-form-item label="原密码" required>
+        <el-form ref="passwordRef" :model="passwordForm" :rules="passwordRules" label-width="88px" style="max-width: 420px;" @submit.prevent="savePassword">
+          <el-form-item label="原密码" prop="oldPassword">
             <el-input v-model="passwordForm.oldPassword" type="password" show-password autocomplete="current-password" />
           </el-form-item>
-          <el-form-item label="新密码" required>
+          <el-form-item label="新密码" prop="newPassword">
             <el-input v-model="passwordForm.newPassword" type="password" show-password autocomplete="new-password" />
           </el-form-item>
-          <el-form-item label="确认密码" required>
+          <el-form-item label="确认密码" prop="confirmPassword">
             <el-input v-model="passwordForm.confirmPassword" type="password" show-password autocomplete="new-password" />
           </el-form-item>
           <el-alert v-if="passwordError" style="margin-bottom: 12px;" :title="passwordError" type="error" show-icon :closable="false" />

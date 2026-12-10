@@ -132,4 +132,47 @@ export interface Database {
     user_id: number
     expire_time: ColumnType<Date, Date, Date>
   }
+  sys_file: {
+    file_id: Generated<number>
+    file_name: string
+    stored_name: string
+    mime: string
+    size: number
+    user_id: number
+    create_time: Timestamp
+  }
+  sys_job: {
+    job_id: Generated<number>
+    name: string
+    payload: string
+    status: number
+    attempts: number
+    error_msg: string
+    create_time: Timestamp
+    finish_time: ColumnType<Date | null, Date | null | undefined, Date | null | undefined>
+  }
+  sys_schedule: {
+    schedule_id: Generated<number>
+    name: string
+    handler: string
+    interval_minutes: number
+    plan: string
+    payload: string
+    status: number
+    last_run: ColumnType<Date | null, Date | null | undefined, Date | null | undefined>
+    remark: string
+  }
+  sys_notice: {
+    notice_id: Generated<number>
+    title: string
+    content: string
+    status: number
+    create_by: string
+    create_time: Timestamp
+  }
+  sys_notice_user: {
+    notice_id: number
+    user_id: number
+    read_time: Timestamp
+  }
 }

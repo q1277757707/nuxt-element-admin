@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Dept, Menu, PageResult, Role } from '@@/shared/types/system'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { rowsToTree } from '@@/shared/utils/tree'
 
 const scopes = [
@@ -33,8 +33,26 @@ const saving = ref(false)
 const actionError = ref('')
 const menuTreeRef = ref()
 const deptTreeRef = ref()
+const editorRef = ref<FormInstance>()
+const scopeRef = ref<FormInstance>()
 const form = reactive({ roleId: 0, roleName: '', roleKey: '', roleSort: 0, status: 0, remark: '', menuIds: [] as number[] })
 const scopeForm = reactive({ roleId: 0, roleName: '', dataScope: 5, deptIds: [] as number[] })
+const rules: FormRules = {
+  roleName: [requiredRule('角色名称')],
+  roleKey: [requiredRule('权限字符')],
+}
+const scopeRules = computed<FormRules>(() => ({
+  deptIds: scopeForm.dataScope === 2
+    ? [{
+        required: true,
+        validator: (_rule, _value, callback) => {
+          if (!checkedIds(deptTreeRef.value).length) callback(new Error('请选择部门'))
+          else callback()
+        },
+        trigger: 'change',
+      }]
+    : [],
+}))
 
 function scopeLabel(value: number) {
   return scopes.find(item => item.value === value)?.label || ''
@@ -46,12 +64,14 @@ function openCreate() {
   Object.assign(form, { roleId: 0, roleName: '', roleKey: '', roleSort: 0, status: 0, remark: '', menuIds: [] })
   actionError.value = ''
   editorOpen.value = true
+  resetForm(editorRef)
 }
 async function openEdit(row: Role | Record<string, any>) {
   const detail = await apiGet<Role>(`/api/system/role/${row.roleId}`)
   Object.assign(form, { roleId: detail.roleId, roleName: detail.roleName, roleKey: detail.roleKey, roleSort: detail.roleSort, status: detail.status, remark: detail.remark, menuIds: detail.menuIds || [] })
   actionError.value = ''
   editorOpen.value = true
+  resetForm(editorRef)
   await nextTick()
   menuTreeRef.value?.setCheckedKeys(form.menuIds)
 }
@@ -68,6 +88,7 @@ function checkedIds(treeRef: { getCheckedKeys: (leafOnly?: boolean) => number[],
   return [...treeRef.getCheckedKeys(false), ...treeRef.getHalfCheckedKeys()]
 }
 async function save() {
+  if (!await validateForm(editorRef.value)) return
   saving.value = true
   actionError.value = ''
   if (form.roleId !== 1) form.menuIds = checkedIds(menuTreeRef.value)
@@ -86,9 +107,10 @@ async function save() {
   }
 }
 async function saveScope() {
+  if (scopeForm.dataScope === 2) scopeForm.deptIds = checkedIds(deptTreeRef.value)
+  if (!await validateForm(scopeRef.value)) return
   saving.value = true
   actionError.value = ''
-  if (scopeForm.dataScope === 2) scopeForm.deptIds = checkedIds(deptTreeRef.value)
   try {
     await apiPut(`/api/system/role/${scopeForm.roleId}/scope`, { dataScope: scopeForm.dataScope, deptIds: scopeForm.deptIds })
     scopeOpen.value = false
@@ -159,10 +181,10 @@ async function remove(row: Role | Record<string, any>) {
     </el-card>
 
     <el-dialog class="admin-dialog" v-model="editorOpen" :title="form.roleId ? '编辑角色' : '新增角色'" width="680px">
-      <el-form label-width="90px">
+      <el-form ref="editorRef" :model="form" :rules="rules" label-width="90px">
         <el-row :gutter="16">
-          <el-col :span="12"><el-form-item label="名称"><el-input v-model="form.roleName" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="权限字符"><el-input v-model="form.roleKey" :disabled="form.roleId === 1" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="名称" prop="roleName"><el-input v-model="form.roleName" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="权限字符" prop="roleKey"><el-input v-model="form.roleKey" :disabled="form.roleId === 1" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="排序"><el-input-number v-model="form.roleSort" :min="0" /></el-form-item></el-col>
           <el-col :span="12">
             <el-form-item label="状态">
@@ -192,21 +214,22 @@ async function remove(row: Role | Record<string, any>) {
     </el-dialog>
 
     <el-dialog class="admin-dialog" v-model="scopeOpen" :title="`数据权限 · ${scopeForm.roleName}`" width="520px">
-      <el-form label-width="90px">
+      <el-form ref="scopeRef" :model="scopeForm" :rules="scopeRules" label-width="90px">
         <el-form-item label="数据范围">
           <el-select v-model="scopeForm.dataScope" style="width: 100%;">
             <el-option v-for="item in scopes" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
-        <el-tree
-          v-if="scopeForm.dataScope === 2"
-          ref="deptTreeRef"
-          :data="deptTree"
-          show-checkbox
-          node-key="id"
-          default-expand-all
-          :props="{ label: 'label', children: 'children' }"
-        />
+        <el-form-item v-if="scopeForm.dataScope === 2" label="部门" prop="deptIds">
+          <el-tree
+            ref="deptTreeRef"
+            :data="deptTree"
+            show-checkbox
+            node-key="id"
+            default-expand-all
+            :props="{ label: 'label', children: 'children' }"
+          />
+        </el-form-item>
         <el-alert v-if="actionError" style="margin-top: 12px;" :title="actionError" type="error" show-icon :closable="false" />
       </el-form>
       <template #footer>

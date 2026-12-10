@@ -17,7 +17,7 @@ const globalForDb = globalThis as unknown as {
   kysely?: Kysely<Database>
 }
 
-function mysqlConfig(): MysqlConfig {
+export function mysqlConfig(): MysqlConfig {
   const config = useRuntimeConfig()
   const database = String(config.mysql.database)
 

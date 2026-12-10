@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PageResult, Post } from '@@/shared/types/system'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
 useHead({ title: '岗位管理' })
 const { can } = useCan()
@@ -19,6 +19,11 @@ const editorOpen = ref(false)
 const saving = ref(false)
 const actionError = ref('')
 const form = reactive({ postId: 0, postCode: '', postName: '', postSort: 0, status: 0, remark: '' })
+const editorRef = ref<FormInstance>()
+const rules: FormRules = {
+  postCode: [requiredRule('岗位编码')],
+  postName: [requiredRule('岗位名称')],
+}
 
 function search() {
   Object.assign(filters, draft, { page: 1 })
@@ -27,13 +32,16 @@ function openCreate() {
   Object.assign(form, { postId: 0, postCode: '', postName: '', postSort: 0, status: 0, remark: '' })
   actionError.value = ''
   editorOpen.value = true
+  resetForm(editorRef)
 }
 function openEdit(row: Post | Record<string, any>) {
   Object.assign(form, row)
   actionError.value = ''
   editorOpen.value = true
+  resetForm(editorRef)
 }
 async function save() {
+  if (!await validateForm(editorRef.value)) return
   saving.value = true
   actionError.value = ''
   try {
@@ -102,9 +110,9 @@ async function remove(row: Post | Record<string, any>) {
       </div>
     </el-card>
     <el-dialog class="admin-dialog" v-model="editorOpen" :title="form.postId ? '编辑岗位' : '新增岗位'" width="520px">
-      <el-form label-width="80px">
-        <el-form-item label="编码"><el-input v-model="form.postCode" /></el-form-item>
-        <el-form-item label="名称"><el-input v-model="form.postName" /></el-form-item>
+      <el-form ref="editorRef" :model="form" :rules="rules" label-width="80px">
+        <el-form-item label="编码" prop="postCode"><el-input v-model="form.postCode" /></el-form-item>
+        <el-form-item label="名称" prop="postName"><el-input v-model="form.postName" /></el-form-item>
         <el-form-item label="排序"><el-input-number v-model="form.postSort" :min="0" /></el-form-item>
         <el-form-item label="状态">
           <el-radio-group v-model="form.status"><el-radio :value="0">正常</el-radio><el-radio :value="1">停用</el-radio></el-radio-group>

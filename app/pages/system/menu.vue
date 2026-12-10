@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Menu } from '@@/shared/types/system'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { rowsToTree, treeOptions, type TreeItem } from '@@/shared/utils/tree'
 
 const typeName: Record<string, string> = { M: '目录', C: '菜单', F: '按钮' }
@@ -16,19 +16,28 @@ const editorOpen = ref(false)
 const saving = ref(false)
 const actionError = ref('')
 const form = reactive({ menuId: 0, parentId: 0, menuName: '', menuType: 'C', path: '', perms: '', icon: '', orderNum: 0, visible: 1, status: 0 })
+const editorRef = ref<FormInstance>()
+const rules = computed<FormRules>(() => ({
+  menuName: [requiredRule('菜单名称')],
+  path: form.menuType === 'C' ? [requiredRule('路由')] : [],
+  perms: form.menuType === 'F' ? [requiredRule('权限标识')] : [],
+}))
 const parentOptions = computed(() => treeOptions(tree.value).filter(item => item.id !== form.menuId))
 
 function openCreate(parentId = 0, menuType = 'C') {
   Object.assign(form, { menuId: 0, parentId, menuName: '', menuType, path: '', perms: '', icon: '', orderNum: 0, visible: 1, status: 0 })
   actionError.value = ''
   editorOpen.value = true
+  resetForm(editorRef)
 }
 function openEdit(row: Menu | Record<string, any>) {
   Object.assign(form, row)
   actionError.value = ''
   editorOpen.value = true
+  resetForm(editorRef)
 }
 async function save() {
+  if (!await validateForm(editorRef.value)) return
   saving.value = true
   actionError.value = ''
   try {
@@ -91,7 +100,7 @@ async function remove(id: number) {
       </el-table>
     </el-card>
     <el-dialog class="admin-dialog" v-model="editorOpen" :title="form.menuId ? '编辑菜单' : '新增菜单'" width="560px">
-      <el-form label-width="90px">
+      <el-form ref="editorRef" :model="form" :rules="rules" label-width="90px">
         <el-form-item label="上级">
           <el-select v-model="form.parentId" style="width: 100%;">
             <el-option label="顶级" :value="0" />
@@ -105,9 +114,9 @@ async function remove(id: number) {
             <el-radio value="F">按钮</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="名称"><el-input v-model="form.menuName" /></el-form-item>
-        <el-form-item v-if="form.menuType !== 'F'" label="路由"><el-input v-model="form.path" placeholder="/system/user" /></el-form-item>
-        <el-form-item v-if="form.menuType !== 'M'" label="权限标识"><el-input v-model="form.perms" placeholder="system:user:add" /></el-form-item>
+        <el-form-item label="名称" prop="menuName"><el-input v-model="form.menuName" /></el-form-item>
+        <el-form-item v-if="form.menuType !== 'F'" label="路由" prop="path"><el-input v-model="form.path" placeholder="/system/user" /></el-form-item>
+        <el-form-item v-if="form.menuType !== 'M'" label="权限标识" prop="perms"><el-input v-model="form.perms" placeholder="system:user:add" /></el-form-item>
         <el-form-item label="排序"><el-input-number v-model="form.orderNum" :min="0" /></el-form-item>
         <el-form-item label="显示">
           <el-radio-group v-model="form.visible"><el-radio :value="1">显示</el-radio><el-radio :value="0">隐藏</el-radio></el-radio-group>

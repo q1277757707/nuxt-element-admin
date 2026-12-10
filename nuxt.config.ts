@@ -1,3 +1,5 @@
+import tailwindcss from '@tailwindcss/vite'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
@@ -10,7 +12,10 @@ export default defineNuxtConfig({
   elementPlus: {
     defaultLocale: 'zh-cn',
   },
-  css: ['~/assets/admin.scss'],
+  css: ['~/assets/tailwind.css', '~/assets/admin.scss'],
+  vite: {
+    plugins: [tailwindcss()],
+  },
   nitro: {
     externals: {
       external: ['mysql2'],

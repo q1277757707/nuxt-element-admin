@@ -1,9 +1,15 @@
 <script setup lang="ts">
+import { type FormInstance, type FormRules } from 'element-plus'
+
 definePageMeta({ layout: false })
 useHead({ title: '登录' })
 
-const username = ref('admin')
-const password = ref('')
+const loginForm = reactive({ username: 'admin', password: '' })
+const loginRef = ref<FormInstance>()
+const loginRules: FormRules = {
+  username: [requiredRule('用户名')],
+  password: [requiredRule('密码')],
+}
 const loading = ref(false)
 const settingUp = ref(false)
 const message = ref('')
@@ -12,10 +18,11 @@ const canSetup = computed(() => /ECONNREFUSED|doesn't exist|Unknown database|ER_
 const messageType = computed(() => message.value.includes('已初始化') ? 'success' : 'error')
 
 async function login() {
+  if (!await validateForm(loginRef.value)) return
   loading.value = true
   message.value = ''
   try {
-    await apiPost('/api/auth/login', { username: username.value, password: password.value })
+    await apiPost('/api/auth/login', { username: loginForm.username, password: loginForm.password })
     await navigateTo('/')
   }
   catch (error) {
@@ -46,26 +53,40 @@ async function setup() {
   <main class="login-page">
     <section class="login-panel">
       <div class="login-brand">
-        <span class="logo-mark">管</span>
-        <h1>系统管理</h1>
-        <p>用户、部门、权限和日志放在同一套后台里。</p>
+        <div class="login-brand__mark">
+          <span class="logo-mark">管</span>
+          <span>后台管理</span>
+        </div>
+        <div class="login-brand__copy">
+          <h1>系统管理</h1>
+          <p>账号、组织、权限和日志，在同一套后台里维护。</p>
+        </div>
+        <ul class="login-points">
+          <li>用户、角色与菜单权限</li>
+          <li>部门、岗位与数据范围</li>
+          <li>登录记录与操作日志</li>
+        </ul>
       </div>
-      <el-card class="login-card" shadow="never">
+      <div class="login-card">
         <h2>登录</h2>
-        <p class="login-hint">使用管理员或部门经理账号进入工作台。</p>
-        <el-form label-position="top" @submit.prevent="login">
-          <el-form-item label="用户名">
-            <el-input v-model="username" size="large" autocomplete="username" />
+        <p class="login-lead">使用已开通的账号进入工作台。</p>
+        <el-form ref="loginRef" :model="loginForm" :rules="loginRules" label-position="top" @submit.prevent="login">
+          <el-form-item label="用户名" prop="username">
+            <el-input v-model="loginForm.username" size="large" autocomplete="username" placeholder="请输入用户名" />
           </el-form-item>
-          <el-form-item label="密码">
-            <el-input v-model="password" size="large" type="password" show-password autocomplete="current-password" placeholder="初始密码 admin123" @keyup.enter="login" />
+          <el-form-item label="密码" prop="password">
+            <el-input v-model="loginForm.password" size="large" type="password" show-password autocomplete="current-password" placeholder="请输入密码" @keyup.enter="login" />
           </el-form-item>
-          <el-button type="primary" size="large" style="width: 100%;" :loading="loading" @click="login">登录</el-button>
+          <el-button class="login-submit" type="primary" size="large" :loading="loading" @click="login">进入系统</el-button>
         </el-form>
-        <p class="login-hint">管理员 admin，部门经理 manager，初始密码都是 admin123。</p>
-        <el-alert v-if="message" style="margin-top: 16px;" :title="message" :type="messageType" show-icon :closable="false" />
-        <el-button v-if="canSetup" style="margin-top: 12px; width: 100%;" :loading="settingUp" @click="setup">初始化数据库</el-button>
-      </el-card>
+        <div class="login-account">
+          <span>管理员 admin</span>
+          <span>部门经理 manager</span>
+          <span>初始密码 admin123</span>
+        </div>
+        <el-alert v-if="message" :title="message" :type="messageType" show-icon :closable="false" />
+        <el-button v-if="canSetup" class="login-setup" :loading="settingUp" @click="setup">初始化数据库</el-button>
+      </div>
     </section>
   </main>
 </template>

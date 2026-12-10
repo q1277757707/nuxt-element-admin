@@ -252,6 +252,75 @@ export async function resetPassword(event: H3Event, userId: number, body: Record
   return { ok: true }
 }
 
+function csvCell(value: unknown) {
+  const text = String(value ?? '')
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+function failText(error: unknown) {
+  if (error && typeof error === 'object' && 'data' in error) {
+    const message = (error as { data?: { message?: string } }).data?.message
+    if (message) return message
+  }
+  return error instanceof Error ? error.message : '失败'
+}
+
+export async function exportUsers(event: H3Event) {
+  const auth = requirePerm(event, 'system:user:export')
+  const query = getQuery(event)
+  const username = asText(query.username)
+  const phone = asText(query.phone)
+  const status = asText(query.status)
+  const deptId = asInt(query.deptId)
+  const rows = await useKysely()
+    .selectFrom('sys_user as u')
+    .leftJoin('sys_dept as d', 'd.dept_id', 'u.dept_id')
+    .select(['u.username', 'u.nickname', 'u.phone', 'u.email', 'u.dept_id'])
+    .where('u.del_flag', '=', 0)
+    .where(dataScope(auth))
+    .$if(Boolean(username), qb => qb.where(like('u.username', username)))
+    .$if(Boolean(phone), qb => qb.where(like('u.phone', phone)))
+    .$if(status === '0' || status === '1', qb => qb.where('u.status', '=', Number(status)))
+    .$if(deptId > 0, qb => qb.where(sql<SqlBool>`(u.dept_id = ${deptId} OR FIND_IN_SET(${deptId}, d.ancestors))`))
+    .orderBy('u.user_id')
+    .limit(5000)
+    .execute()
+  const lines = rows.map(row => [row.username, row.nickname, row.phone, row.email, row.dept_id ?? ''].map(csvCell).join(','))
+  return { filename: 'users.csv', csv: `\uFEFF${['username', 'nickname', 'phone', 'email', 'deptId'].join(',')}\n${lines.join('\n')}` }
+}
+
+export async function importUsers(event: H3Event, body: Record<string, unknown>) {
+  requirePerm(event, 'system:user:import')
+  const form = check(body, { csv: { label: 'CSV', required: true, max: 200000 } })
+  const lines = form.csv.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+  const start = lines[0]?.toLowerCase().startsWith('username') ? 1 : 0
+  let created = 0
+  const errors: string[] = []
+  for (const line of lines.slice(start)) {
+    const cells = line.split(',').map(cell => cell.trim().replace(/^"|"$/g, ''))
+    const [username, nickname, phone, email, deptId] = cells
+    try {
+      await createUser(event, {
+        username,
+        nickname: nickname || username,
+        phone,
+        email,
+        deptId: Number(deptId || 0),
+        password: 'admin123',
+        sex: 0,
+        status: 0,
+        roleIds: [],
+        postIds: [],
+      })
+      created += 1
+    }
+    catch (error) {
+      errors.push(`${username || '空用户名'}：${failText(error)}`)
+    }
+  }
+  return { created, errors }
+}
+
 export async function removeUser(event: H3Event, userId: number) {
   const auth = requireUser(event)
   if (!userId) apiFail(400, '缺少用户')

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DictData, DictType, PageResult } from '@@/shared/types/system'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
 useHead({ title: '字典管理' })
 const { can } = useCan()
@@ -25,6 +25,16 @@ const saving = ref(false)
 const actionError = ref('')
 const typeForm = reactive({ dictId: 0, dictName: '', dictType: '', status: 0, remark: '' })
 const dataForm = reactive({ dictCode: 0, dictType: '', dictLabel: '', dictValue: '', dictSort: 0, status: 0, remark: '' })
+const typeRef = ref<FormInstance>()
+const dataRef = ref<FormInstance>()
+const typeRules: FormRules = {
+  dictName: [requiredRule('字典名称')],
+  dictType: [requiredRule('字典类型')],
+}
+const dataRules: FormRules = {
+  dictLabel: [requiredRule('字典标签')],
+  dictValue: [requiredRule('字典键值')],
+}
 const currentType = computed(() => types.value?.rows.find(item => item.dictType === selectedType.value))
 
 function choose(type: string) {
@@ -35,13 +45,16 @@ function openType(row?: DictType) {
   Object.assign(typeForm, row || { dictId: 0, dictName: '', dictType: '', status: 0, remark: '' })
   actionError.value = ''
   typeOpen.value = true
+  resetForm(typeRef)
 }
 function openData(row?: DictData | Record<string, any>) {
   Object.assign(dataForm, row || { dictCode: 0, dictType: selectedType.value, dictLabel: '', dictValue: '', dictSort: 0, status: 0, remark: '' })
   actionError.value = ''
   dataOpen.value = true
+  resetForm(dataRef)
 }
 async function saveType() {
+  if (!await validateForm(typeRef.value)) return
   saving.value = true
   actionError.value = ''
   try {
@@ -58,6 +71,7 @@ async function saveType() {
   }
 }
 async function saveData() {
+  if (!await validateForm(dataRef.value)) return
   saving.value = true
   actionError.value = ''
   try {
@@ -163,9 +177,9 @@ async function removeData(row: DictData | Record<string, any>) {
     </el-row>
 
     <el-dialog class="admin-dialog" v-model="typeOpen" :title="typeForm.dictId ? '编辑字典' : '新增字典'" width="520px">
-      <el-form label-width="80px">
-        <el-form-item label="名称"><el-input v-model="typeForm.dictName" /></el-form-item>
-        <el-form-item label="类型"><el-input v-model="typeForm.dictType" /></el-form-item>
+      <el-form ref="typeRef" :model="typeForm" :rules="typeRules" label-width="80px">
+        <el-form-item label="名称" prop="dictName"><el-input v-model="typeForm.dictName" /></el-form-item>
+        <el-form-item label="类型" prop="dictType"><el-input v-model="typeForm.dictType" /></el-form-item>
         <el-form-item label="状态">
           <el-radio-group v-model="typeForm.status"><el-radio :value="0">正常</el-radio><el-radio :value="1">停用</el-radio></el-radio-group>
         </el-form-item>
@@ -178,9 +192,9 @@ async function removeData(row: DictData | Record<string, any>) {
       </template>
     </el-dialog>
     <el-dialog class="admin-dialog" v-model="dataOpen" :title="dataForm.dictCode ? '编辑字典数据' : '新增字典数据'" width="520px">
-      <el-form label-width="80px">
-        <el-form-item label="标签"><el-input v-model="dataForm.dictLabel" /></el-form-item>
-        <el-form-item label="键值"><el-input v-model="dataForm.dictValue" /></el-form-item>
+      <el-form ref="dataRef" :model="dataForm" :rules="dataRules" label-width="80px">
+        <el-form-item label="标签" prop="dictLabel"><el-input v-model="dataForm.dictLabel" /></el-form-item>
+        <el-form-item label="键值" prop="dictValue"><el-input v-model="dataForm.dictValue" /></el-form-item>
         <el-form-item label="排序"><el-input-number v-model="dataForm.dictSort" :min="0" /></el-form-item>
         <el-form-item label="状态">
           <el-radio-group v-model="dataForm.status"><el-radio :value="0">正常</el-radio><el-radio :value="1">停用</el-radio></el-radio-group>
